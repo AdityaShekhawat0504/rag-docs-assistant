@@ -7,22 +7,22 @@ Pipeline
 4. Grounding check (no extra LLM call): every sentence must cite a real chunk, and the
    cited chunk must share enough content words with the sentence. Weak sentences are flagged.
 """
-import re
 import warnings
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 
 from rag import config
+from rag.grounding import grounding_flags
 from rag.store import get_store
 
 # Chroma's L2-based relevance can dip below 0 for unrelated questions; those are refused anyway.
 warnings.filterwarnings("ignore", message="Relevance scores must be between 0 and 1")
 
 MIN_RELEVANCE = 0.25  # below this the question is treated as out of scope
-SUPPORT_THRESHOLD = 0.5  # share of a sentence's content words found in its cited chunks
 
 PROMPT = ChatPromptTemplate.from_messages([
     ("system",
@@ -33,11 +33,6 @@ PROMPT = ChatPromptTemplate.from_messages([
     ("human", "Context:\n{context}\n\nQuestion: {question}"),
 ])
 
-STOP = set("""a an the and or of to in on for with by is are was were be been this that these those it its as at from
-which who whom what when where how not no shall may must can will would should could under into than then there their
-any all each such other also per""".split())
-
-
 @dataclass
 class Answer:
     question: str
@@ -47,33 +42,9 @@ class Answer:
     refused: bool = False
 
 
-def _words(s: str) -> set:
-    return {w for w in re.findall(r"[a-zA-ZäöüÄÖÜß0-9]+", s.lower()) if len(w) > 2 and w not in STOP}
-
-
-def _sentences(text: str) -> list:
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"])", text) if s.strip()]
-
-
-def grounding_flags(answer: str, chunks: list) -> list:
-    flags = []
-    for sent in _sentences(answer):
-        cited = [int(n) for n in re.findall(r"\[(\d+)\]", sent)]
-        body = re.sub(r"\[\d+\]", "", sent)
-        if not cited:
-            flags.append(("no citation", body))
-            continue
-        if any(n < 1 or n > len(chunks) for n in cited):
-            flags.append(("cites a passage that does not exist", body))
-            continue
-        words = _words(body)
-        if not words:
-            continue
-        support_text = " ".join(chunks[n - 1].page_content for n in cited)
-        support = len(words & _words(support_text)) / len(words)
-        if support < SUPPORT_THRESHOLD:
-            flags.append((f"weak support ({support:.0%})", body))
-    return flags
+@lru_cache(maxsize=1)
+def _chain():
+    return PROMPT | ChatOpenAI(model=config.LLM_MODEL, temperature=0) | StrOutputParser()
 
 
 def ask(question: str, k: int | None = None) -> Answer:
@@ -87,8 +58,7 @@ def ask(question: str, k: int | None = None) -> Answer:
         f"[{i}] ({d.metadata.get('source')}, p. {d.metadata.get('page')})\n{d.page_content}"
         for i, d in enumerate(chunks, 1)
     )
-    llm = ChatOpenAI(model=config.LLM_MODEL, temperature=0)
-    text = (PROMPT | llm | StrOutputParser()).invoke({"context": context, "question": question})
+    text = _chain().invoke({"context": context, "question": question})
 
     sources = [(i, d.metadata.get("source"), d.metadata.get("page"), round(s, 3))
                for i, (d, s) in enumerate(hits, 1)]
