@@ -26,7 +26,7 @@ def norm(s: str) -> str:
 
 
 def load(path: str) -> list:
-    return [json.loads(l) for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip()]
+    return [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def retrieval_eval(questions: list, k: int) -> dict:
