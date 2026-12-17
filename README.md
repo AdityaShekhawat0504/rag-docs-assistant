@@ -1,11 +1,14 @@
 # RAG Docs Assistant
 
+[![CI](https://github.com/AdityaShekhawat0504/rag-docs-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaShekhawat0504/rag-docs-assistant/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Ask questions about your own PDFs and get answers **only from those documents**, with page citations and an automatic **grounding check** that flags any sentence the sources do not support.
 
 Built with **LangChain**, **ChromaDB**, **sentence-transformers** (local embeddings) and the **OpenAI API**, plus an evaluation script that measures retrieval quality (hit@k, MRR), grounding and refusal on out-of-scope questions.
 
 ## Why
-LLMs answer confidently even when they are wrong. For technical, legal or regulatory documents that is not acceptable. This project applies the same idea as my [AI Act Compliance Copilot](https://github.com/AdityaShekhawat0504): never trust a generated sentence unless it can be traced back to a source.
+LLMs answer confidently even when they are wrong. For technical, legal or regulatory documents that is not acceptable. This project applies the same idea as my [AI Act Compliance Copilot](https://github.com/AdityaShekhawat0504/ai-act-compliance-copilot): never trust a generated sentence unless it can be traced back to a source.
 
 ## How it works
 ```
@@ -52,6 +55,12 @@ python -m eval.evaluate            # retrieval only, free
 python -m eval.evaluate --llm      # + grounding and refusal, uses the API
 ```
 
+## Tests
+```bash
+pip install pytest
+pytest            # grounding check unit tests, no model or API key needed
+```
+
 ## Results
 Retrieval on the 12 questions in `eval/questions_ai_act.jsonl` (EU AI Act, 144 pages, overlap 150):
 
@@ -90,9 +99,13 @@ Grounding check: every sentence is cited and supported.
 - **Stable chunk IDs** (file, page, chunk, content hash): re-running ingest does not duplicate data.
 - **Refusal threshold**: if nothing relevant is retrieved, the system says so instead of guessing.
 - **Grounding check without a second LLM call**: cheap, deterministic, and easy to explain. It catches uncited sentences and sentences with little overlap with their source.
+- **Model loaded once**: the embedding model, vector store and LLM client are cached per process, so only the first question pays the loading cost.
 - **Evaluation first**: chunk size, overlap and k can be tuned against hit@k and MRR instead of by gut feeling.
 
 ## Next steps
 - Hybrid search (BM25 + vectors) and a cross-encoder re-ranker
 - LLM-as-judge faithfulness check as a second layer
 - Docling for tables and complex layouts
+
+## License
+MIT. See [LICENSE](LICENSE).
