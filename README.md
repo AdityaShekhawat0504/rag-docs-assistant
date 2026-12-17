@@ -24,11 +24,13 @@ Question ─► top-k retrieval with relevance scores
 | File | What it does |
 |---|---|
 | `rag/ingest.py` | Loads PDFs, splits into chunks, stores them in Chroma with source and page metadata |
-| `rag/store.py` | Embedding model and vector store setup |
-| `rag/qa.py` | Retrieval, prompt, LLM call, refusal logic and grounding check |
+| `rag/store.py` | Embedding model and vector store, loaded once per process |
+| `rag/qa.py` | Retrieval, prompt, LLM call and refusal logic |
+| `rag/grounding.py` | Grounding check: citations and word overlap per sentence (pure Python) |
 | `rag/cli.py` | Ask questions from the terminal |
 | `app.py` | Streamlit UI |
 | `eval/evaluate.py` | hit@k, MRR, grounding pass rate, out-of-scope refusal rate |
+| `tests/` | Unit tests for the grounding check |
 
 ## Setup
 ```bash
